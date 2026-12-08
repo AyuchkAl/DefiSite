@@ -1116,7 +1116,7 @@ const ALLOC_USD_STABLE_SYMBOLS = new Set([
   "DAI", "SDAI", "USDS", "SUSDS", "GHO", "USDE", "EUSDE", "SUSDE", "USDP", "PYUSD",
   "FDUSD", "USDD", "USDG", "USD1", "USDM", "MUSD", "USDX", "USDA", "USD0", "USDTB",
   "RLUSD", "SYRUPUSDT",
-  "FRAX", "LUSD", "SUSD", "CRVUSD"
+  "FRAX", "FRXUSD", "LUSD", "SUSD", "CRVUSD", "SYRUPUSDG"
 ]);
 
 function allocGroupFromSymbol(symbol) {
@@ -1655,6 +1655,7 @@ const AAVE_V4_SPOKES = {
   "Forex":             "0xD8B93635b8C6d0fF98CbE90b5988E3F2d1Cd9da1",
   "Gold":              "0x65407b940966954b23dfA3caA5C0702bB42984DC",
   "PAXG Gold":         "0xAD75cE6354f87F3135cE10621d385d8D1e2562C2",
+  "PAXG Paxos eSpoke": "0x115aF1C2db26cD8ECa3f29055E4E424AF4edF616",
   "USDG Pendle":       "0x956d8e0A89cfa3744428C4641b5a53B56167a7f9",
   "EtherFi eSpoke":    "0xbF10BDfE177dE0336aFD7fcCF80A904E15386219",
   "Kelp eSpoke":       "0x3131FE68C4722e726fe6B2819ED68e514395B9a4",
@@ -1677,8 +1678,17 @@ const AAVE_V4_VAULTS = [
   { name: "Plus USDT",           group: "USD", decimals: 6,  address: "0x80835EB50694EE0e519743f67e5401e6FD300006" },
   { name: "Prime USDC",          group: "USD", decimals: 6,  address: "0x486415fb1F8b062c89ED548f871cf64304AACb31" },
   { name: "Prime USDT",          group: "USD", decimals: 6,  address: "0x46c588DD8453aC259c1f6a54b4C9A93C2aC3762D" },
+  { name: "Core GHO",            group: "USD", decimals: 18, address: "0x58C14a5E061c9bC6926c5b853445290F296C2F7B" },
+  { name: "Core RLUSD",          group: "USD", decimals: 18, address: "0xC8a125AE4275a78AADc53B46Ca10566Bc9B249E0" },
+  { name: "Core USDG",           group: "USD", decimals: 6,  address: "0xAC2435E3C25e8246870D33ce0a26988A46d5DB68" },
+  { name: "Core frxUSD",         group: "USD", decimals: 18, address: "0x2226749630775ee20230Ad65214fB339087eF30D" },
+  { name: "Plus sUSDe",          group: "USD", decimals: 18, address: "0x24f8c062e1E0451736C1D6E023510DA262a41df4" },
+  { name: "Plus USDe",           group: "USD", decimals: 18, address: "0x502Cd81da6a8F1785eb2eEE72713B7388E16A854" },
+  { name: "Plus GHO",            group: "USD", decimals: 18, address: "0xA54382db40EC602c0a173A08f9E86Ed40F9D4D10" },
+  { name: "Prime GHO",           group: "USD", decimals: 18, address: "0x900fD46d565d1ac8995928c0179052ec02a6D0E1" },
   { name: "Global Dollar USDC",  group: "USD", decimals: 6,  address: "0xaed7c529bD2878170B61C758DfAa215AC7a4FD07" },
-  { name: "Global Dollar USDT",  group: "USD", decimals: 6,  address: "0xa0e97e45C2f89003730E467Bd484fA3eEcE5B4Cf" }
+  { name: "Global Dollar USDT",  group: "USD", decimals: 6,  address: "0xa0e97e45C2f89003730E467Bd484fA3eEcE5B4Cf" },
+  { name: "Global Dollar USDG",  group: "USD", decimals: 6,  address: "0x378B4a7c394E22bd562F66eB612165893533c124" }
 ];
 
 const V4_SPOKE_IFACE = new ethers.Interface([
