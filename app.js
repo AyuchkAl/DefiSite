@@ -1087,8 +1087,8 @@ async function loadAssetsLastUpdated() {
 setInterval(loadAssetsLastUpdated, 10 * 60 * 1000);
 
 // ================== ALLOCATION (donut) ==================
-// BTC%  = (BTC supplied on Aave [Arbitrum] + BTC collateral on Morpho [Base]) * BTC price
-// ETH%  = (ETH supplied on Aave [Arbitrum]) * ETH price
+// BTC%  = (BTC supplied on Aave + BTC collateral on Morpho) * BTC price
+// ETH%  = (ETH supplied on Aave) * ETH price
 // USD%  = USD-pegged stablecoins supplied (deposits only, borrowed ignored) on Aave + Morpho
 // 100%  = BTC + ETH + USD
 
@@ -1115,7 +1115,8 @@ const ALLOC_USD_STABLE_SYMBOLS = new Set([
   "USDC", "USDC.E", "USDBC", "USDCN", "USDT", "USDT0", "USD₮0",
   "DAI", "SDAI", "USDS", "SUSDS", "GHO", "USDE", "EUSDE", "SUSDE", "USDP", "PYUSD",
   "FDUSD", "USDD", "USDG", "USD1", "USDM", "MUSD", "USDX", "USDA", "USD0", "USDTB",
-  "RLUSD", "SYRUPUSDT",
+  "RLUSD", "OUSD", "EUSD", "LIQUIDUSD", "USD_0", "USAT",
+  "SYRUPUSDT", "SYRUPUSDC",
   "FRAX", "FRXUSD", "LUSD", "SUSD", "CRVUSD", "SYRUPUSDG"
 ]);
 
@@ -1635,8 +1636,8 @@ async function getAllocationPrices() {
   return { btc, eth };
 }
 
-// ---- Aave V4 (Ethereum mainnet): supplied assets in Spokes + Tokenization Spoke vaults ----
-// Aave V4 (live on Ethereum since 30-Mar-2026) uses Hub & Spoke contracts — different from V3.
+// ---- Aave V4: supplied assets in Spokes + Tokenization Spoke vaults ----
+// Aave V4 uses Hub & Spoke contracts — different from V3.
 // Addresses: https://aave.com/docs/resources/addresses (V4 tab). Read via Multicall3 on public RPC.
 const ALLOC_ETH_RPC_URLS = [
   "https://ethereum-rpc.publicnode.com",
@@ -1691,6 +1692,80 @@ const AAVE_V4_VAULTS = [
   { name: "Global Dollar USDG",  group: "USD", decimals: 6,  address: "0x378B4a7c394E22bd562F66eB612165893533c124" }
 ];
 
+const AAVE_V4_NETWORKS = [
+  {
+    name: "Ethereum",
+    chainId: 1,
+    rpcs: ALLOC_ETH_RPC_URLS,
+    spokes: AAVE_V4_SPOKES,
+    vaults: AAVE_V4_VAULTS
+  },
+  {
+    name: "Ethereum Sentora",
+    chainId: 1,
+    rpcs: ALLOC_ETH_RPC_URLS,
+    spokes: {
+      "RLUSD Yield": "0x9EbF0C19BF7dFE859820Cc09E846114b53814e52",
+      "OUSD Yield": "0xbb97b61Ad6747D337E5805F2d159d275BB1f0828",
+      "Bluechip": "0xA37e7cdC557f3C7f745FB3F337b6439979662c46"
+    },
+    vaults: []
+  },
+  {
+    name: "Base",
+    chainId: 8453,
+    rpcs: AAVE_ALLOCATION_CHAINS[8453].rpcs,
+    spokes: {
+      "MAG7": "0x17905Db0e4A3514467539956c084180616AE7B8D"
+    },
+    vaults: [
+      { name: "Equities USDC", group: "USD", decimals: 6, address: "0x7081CE7EB1282c53CF38EA9B622f6269cb8FeFDc" }
+    ]
+  },
+  {
+    name: "Avalanche",
+    chainId: 43114,
+    rpcs: AAVE_ALLOCATION_CHAINS[43114].rpcs,
+    spokes: {
+      "Main": "0x435272CefF93a1E657E8ABfdf0A13e95900A3a56",
+      "Forex": "0x6a37776B5E026dBdF043b4F933c323C84DD1B514",
+      "AVAX Correlated": "0x3b517594277c67307CF2d7CBE6FE1D4399B68c41",
+      "Ethena Ecosystem": "0xaf22446124e566e54845f65b722E4dCbf12b650A"
+    },
+    vaults: [
+      { name: "Core BTC.b", group: "BTC", decimals: 8, address: "0x7cd3Ccc737f442050a861EC6b00768AE96B2F58E" },
+      { name: "Core USDC", group: "USD", decimals: 6, address: "0x01D7f7B7CE2123192fECC20bd1caF3e4d9e4C10D" },
+      { name: "Core USDt", group: "USD", decimals: 6, address: "0x2E4BA06fF97E10D09FA4F5a270e97301eae729A9" },
+      { name: "Core WETHe", group: "ETH", decimals: 18, address: "0xF5c849468318c8D5670020fdb96ae135FED37070" },
+      { name: "Core USAT", group: "USD", decimals: 6, address: "0x653F2541E7d51a846e92fA6F7866bA92e465a379" }
+    ]
+  },
+  {
+    name: "Optimism EtherFi",
+    chainId: 10,
+    rpcs: AAVE_ALLOCATION_CHAINS[10].rpcs,
+    spokes: {
+      "EtherFi Cash": "0xdffcC3536D932eb51Df51a7F5FA407c4270d5308"
+    },
+    vaults: []
+  },
+  {
+    name: "Arc",
+    chainId: 5042,
+    rpcs: ["https://arc-rpc.publicnode.com", "https://arc.drpc.org", "https://rpc.mainnet.arc.io"],
+    spokes: {
+      "Main": "0xB843bdC3a87A05E77E07Df9FE48928b3A34b134d",
+      "Forex": "0x4164EBCAF74670aa74C8D4F59de6157c0780F1bB",
+      "USDC Maple eSpoke": "0x18Dde098d25722C14e09842a6Fa7db6aAFC395a2"
+    },
+    vaults: [
+      { name: "Core USDC", group: "USD", decimals: 6, address: "0x42EAB64310E1D1c66b4d8aF7C9C4ce253885eB83" },
+      { name: "Core cirBTC", group: "BTC", decimals: 8, address: "0x83D364DbAf4e7018E0b87dB3FaB3d1d8535a6F13" },
+      { name: "Core WETH", group: "ETH", decimals: 18, address: "0xe8B890fea6e1E3915A337eD3136487F2f4f7e59D" }
+    ]
+  }
+];
+
 const V4_SPOKE_IFACE = new ethers.Interface([
   "function getReserveCount() view returns (uint256)",
   "function getReserve(uint256 reserveId)",
@@ -1705,27 +1780,38 @@ const MULTICALL3_IFACE = new ethers.Interface([
   "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)"
 ]);
 
-// V4 group by token symbol: only WETH counts as ETH; BTC wrappers as BTC; USDC/USDT as USD
+// V4 group by symbol: WETH wrappers as ETH, BTC wrappers as BTC, and supported stablecoins as USD
 function v4GroupFromSymbol(symbol) {
   const s = String(symbol || "").toUpperCase();
-  if (s === "WETH") return "ETH";
+  if (s === "WETH" || s === "WETHE") return "ETH";
   return allocGroupFromSymbol(s);
 }
 
-let ethMainnetProvider = null;
-async function getEthMainnetProvider() {
-  if (ethMainnetProvider) return ethMainnetProvider;
-  for (const url of ALLOC_ETH_RPC_URLS) {
-    try {
-      const p = new ethers.JsonRpcProvider(url, 1, { staticNetwork: true });
-      await p.getBlockNumber();
-      ethMainnetProvider = p;
-      return p;
-    } catch (e) {
-      console.warn(`Allocation: Ethereum RPC ${url} not available`, e?.shortMessage || e);
+const aaveV4Providers = new Map();
+async function getAaveV4Provider(network) {
+  const key = String(network.chainId);
+  if (aaveV4Providers.has(key)) return aaveV4Providers.get(key);
+
+  const providerPromise = (async () => {
+    const errors = [];
+    for (const url of network.rpcs) {
+      try {
+        const provider = new ethers.JsonRpcProvider(url, network.chainId, { staticNetwork: true });
+        await provider.getBlockNumber();
+        return provider;
+      } catch (e) {
+        errors.push(`${url}: ${e?.shortMessage || e?.message || e}`);
+      }
     }
+    throw new Error(`No ${network.name} RPC available — ${errors.join("; ")}`);
+  })();
+  aaveV4Providers.set(key, providerPromise);
+  try {
+    return await providerPromise;
+  } catch (e) {
+    aaveV4Providers.delete(key);
+    throw e;
   }
-  throw new Error("No Ethereum RPC available");
 }
 
 // calls: [{ target, data }] → [{ ok, data }] (chunks of 150)
@@ -1743,19 +1829,26 @@ async function multicall3(provider, calls) {
   return out;
 }
 
-// Reserve list of all Spokes (static) — built once per page load
-let aaveV4ReservesCache = null;
-async function getAaveV4Reserves(provider) {
-  if (aaveV4ReservesCache) return aaveV4ReservesCache;
+// Reserve lists are discovered once per V4 deployment per page load.
+const aaveV4ReservesCache = new Map();
+async function getAaveV4Reserves(network, provider) {
+  const cacheKey = `${network.chainId}:${network.name}`;
+  if (aaveV4ReservesCache.has(cacheKey)) return aaveV4ReservesCache.get(cacheKey);
 
-  const spokes = Object.entries(AAVE_V4_SPOKES);
+  const spokes = Object.entries(network.spokes);
   const counts = await multicall3(provider, spokes.map(([, a]) => ({
     target: a, data: V4_SPOKE_IFACE.encodeFunctionData("getReserveCount", [])
   })));
+  const failedCounts = counts
+    .map((result, i) => result.ok ? null : spokes[i][0])
+    .filter(Boolean);
+  if (failedCounts.length) {
+    throw new Error(`${network.name} V4 reserve count read failed for: ${failedCounts.join(", ")}`);
+  }
 
   const reserveCalls = [];
   spokes.forEach(([name, address], i) => {
-    const n = counts[i].ok ? Number(BigInt(counts[i].data)) : 0;
+    const n = Number(BigInt(counts[i].data));
     for (let id = 0; id < n; id++) {
       reserveCalls.push({ spoke: name, spokeAddress: address, id,
         target: address, data: V4_SPOKE_IFACE.encodeFunctionData("getReserve", [id]) });
@@ -1785,14 +1878,15 @@ async function getAaveV4Reserves(provider) {
     catch { symbols[t] = "?"; }
   });
 
-  aaveV4ReservesCache = reserves
+  const discovered = reserves
     .map((r) => ({ ...r, symbol: symbols[r.underlying], group: v4GroupFromSymbol(symbols[r.underlying]) }))
     .filter((r) => r.group);
-  return aaveV4ReservesCache;
+  aaveV4ReservesCache.set(cacheKey, discovered);
+  return discovered;
 }
 
-async function loadAaveV4AllocationQty(userAddress) {
-  const provider = await getEthMainnetProvider();
+async function loadAaveV4NetworkAllocationQty(userAddress, network) {
+  const provider = await getAaveV4Provider(network);
   const out = { btc: 0, eth: 0, usd: 0, details: [] };
   const add = (group, qty, label) => {
     if (!(qty > 0)) return;
@@ -1803,21 +1897,21 @@ async function loadAaveV4AllocationQty(userAddress) {
   };
 
   // 1) Spoke positions
-  const reserves = await getAaveV4Reserves(provider);
+  const reserves = await getAaveV4Reserves(network, provider);
   const supplied = await multicall3(provider, reserves.map((r) => ({
     target: r.spokeAddress,
     data: V4_SPOKE_IFACE.encodeFunctionData("getUserSuppliedAssets", [r.id, userAddress])
   })));
   reserves.forEach((r, i) => {
     if (!supplied[i].ok) return;
-    add(r.group, Number(ethers.formatUnits(BigInt(supplied[i].data), r.decimals)), `V4 ${r.spoke} ${r.symbol}`);
+    add(r.group, Number(ethers.formatUnits(BigInt(supplied[i].data), r.decimals)), `V4 ${network.name} ${r.spoke} ${r.symbol}`);
   });
 
   // 2) Tokenization vaults (ERC-4626 shares → assets)
-  const bal = await multicall3(provider, AAVE_V4_VAULTS.map((v) => ({
+  const bal = await multicall3(provider, network.vaults.map((v) => ({
     target: v.address, data: V4_ERC20_IFACE.encodeFunctionData("balanceOf", [userAddress])
   })));
-  const held = AAVE_V4_VAULTS
+  const held = network.vaults
     .map((v, i) => ({ ...v, shares: bal[i].ok ? BigInt(bal[i].data) : 0n }))
     .filter((v) => v.shares > 0n);
   if (held.length) {
@@ -1826,11 +1920,27 @@ async function loadAaveV4AllocationQty(userAddress) {
     })));
     held.forEach((v, i) => {
       if (!conv[i].ok) return;
-      add(v.group, Number(ethers.formatUnits(BigInt(conv[i].data), v.decimals)), `V4 ${v.name} vault`);
+      add(v.group, Number(ethers.formatUnits(BigInt(conv[i].data), v.decimals)), `V4 ${network.name} ${v.name} vault`);
     });
   }
 
   return out;
+}
+
+async function loadAaveV4AllocationQty(userAddress) {
+  const networkResults = await Promise.all(AAVE_V4_NETWORKS.map((network) =>
+    loadAaveV4NetworkAllocationQty(userAddress, network).catch((e) => {
+      console.warn(`Allocation: Aave V4 (${network.name}) data not loaded`, e);
+      return { btc: 0, eth: 0, usd: 0, details: [], failed: true };
+    })
+  ));
+  return networkResults.reduce((total, network) => ({
+    btc: total.btc + network.btc,
+    eth: total.eth + network.eth,
+    usd: total.usd + network.usd,
+    details: total.details.concat(network.details),
+    failed: total.failed || !!network.failed
+  }), { btc: 0, eth: 0, usd: 0, details: [], failed: false });
 }
 
 async function loadAllocation(userAddress) {
@@ -1852,7 +1962,7 @@ async function loadAllocation(userAddress) {
       }),
       loadAaveUsdAllocationQty(userAddress),
       loadAaveV4AllocationQty(userAddress).catch((e) => {
-        console.warn("Allocation: Aave V4 (Ethereum) data not loaded", e);
+        console.warn("Allocation: Aave V4 data not loaded", e);
         return { btc: 0, eth: 0, usd: 0, details: [], failed: true };
       }),
       loadMorphoAllocationQty(userAddress).catch((e) => {
@@ -1870,7 +1980,7 @@ async function loadAllocation(userAddress) {
       sources: {
         "Aave V3 (Arbitrum BTC/ETH)": aave,
         "Aave USD (all EVM markets)": aaveUsd,
-        "Aave V4 (Ethereum)": aaveV4,
+        "Aave V4 (all networks)": aaveV4,
         "Morpho (all chains)": morpho
       }
     };
