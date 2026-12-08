@@ -7,6 +7,7 @@ const POOL_ABI = [
 
 // Protocol Data Provider: per-reserve user data + config
 const DATA_PROVIDER_ABI = [
+  "function getAllReservesTokens() view returns ((string symbol,address tokenAddress)[])",
   "function getUserReserveData(address asset, address user) view returns (uint256 currentATokenBalance,uint256 currentStableDebt,uint256 currentVariableDebt,uint256 principalStableDebt,uint256 scaledVariableDebt,uint256 stableBorrowRate,uint256 liquidityRate,uint40 stableRateLastUpdated,bool usageAsCollateralEnabled)",
   "function getReserveConfigurationData(address asset) view returns (uint256 decimals,uint256 ltv,uint256 liquidationThreshold,uint256 liquidationBonus,uint256 reserveFactor,bool usageAsCollateralEnabled,bool borrowingEnabled,bool stableBorrowRateEnabled,bool isActive,bool isFrozen)"
 ];
@@ -1088,21 +1089,19 @@ setInterval(loadAssetsLastUpdated, 10 * 60 * 1000);
 // ================== ALLOCATION (donut) ==================
 // BTC%  = (BTC supplied on Aave [Arbitrum] + BTC collateral on Morpho [Base]) * BTC price
 // ETH%  = (ETH supplied on Aave [Arbitrum]) * ETH price
-// USD%  = USDC + USDT supplied (deposits only, borrowed ignored) on Aave + Morpho
+// USD%  = USD-pegged stablecoins supplied (deposits only, borrowed ignored) on Aave + Morpho
 // 100%  = BTC + ETH + USD
 
 const ALLOC_ARBITRUM_RPC_URL = "https://arb1.arbitrum.io/rpc";
 const ALLOC_MORPHO_API_URL = "https://api.morpho.org/graphql";
 const ALLOC_MORPHO_CHAIN_ID = 8453; // Base
 
-// Aave V3 Arbitrum reserves counted in allocation (supplied aToken balance)
+// Aave V3 Arbitrum reserves counted in allocation (supplied aToken balance).
+// USD assets are loaded separately from every EVM market listed by Aave.
 const ALLOC_AAVE_ASSETS = [
   { group: "BTC", symbol: "WBTC",   address: WBTC_ADDRESS,                                   decimals: 8  },
   { group: "BTC", symbol: "tBTC",   address: "0x6c84a8f1c29108F47a79964b5Fe888D4f4D0dE40", decimals: 18 },
-  { group: "ETH", symbol: "WETH",   address: WETH_ADDRESS,                                   decimals: 18 },
-  { group: "USD", symbol: "USDC",   address: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", decimals: 6  },
-  { group: "USD", symbol: "USDC.e", address: "0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8", decimals: 6  },
-  { group: "USD", symbol: "USDT",   address: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9", decimals: 6  }
+  { group: "ETH", symbol: "WETH",   address: WETH_ADDRESS,                                   decimals: 18 }
 ];
 
 const ALLOC_COLORS = { BTC: "#f5d547", ETH: "#2ebac6", USD: "#16c784" };
@@ -1112,10 +1111,18 @@ const allocationChartEl = document.getElementById("allocationChart");
 // Last loaded quantities (re-rendered when prices refresh)
 let allocationQty = null; // { btc, eth, usd }
 
+const ALLOC_USD_STABLE_SYMBOLS = new Set([
+  "USDC", "USDC.E", "USDBC", "USDCN", "USDT", "USDT0", "USD₮0",
+  "DAI", "SDAI", "USDS", "SUSDS", "GHO", "USDE", "EUSDE", "SUSDE", "USDP", "PYUSD",
+  "FDUSD", "USDD", "USDG", "USD1", "USDM", "MUSD", "USDX", "USDA", "USD0", "USDTB",
+  "RLUSD", "SYRUPUSDT",
+  "FRAX", "LUSD", "SUSD", "CRVUSD"
+]);
+
 function allocGroupFromSymbol(symbol) {
   const s = String(symbol || "").toUpperCase();
   if (s.includes("BTC")) return "BTC";                       // WBTC, cbBTC, tBTC, LBTC...
-  if (s === "USDC" || s === "USDT" || s === "USDC.E" || s === "USDT0" || s === "USD₮0") return "USD";
+  if (ALLOC_USD_STABLE_SYMBOLS.has(s)) return "USD";
   return null;
 }
 
@@ -1138,6 +1145,152 @@ function setAllocationMessage(text) {
   allocationChartEl.appendChild(div);
 }
 
+// Current production EVM markets from Aave's market configuration.
+// Public RPC URLs are tried in order; an unavailable chain does not block other markets.
+const AAVE_ALLOCATION_CHAINS = {
+  1: { name: "Ethereum", rpcs: ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org", "https://1rpc.io/eth"] },
+  10: { name: "Optimism", rpcs: ["https://optimism-rpc.publicnode.com", "https://mainnet.optimism.io"] },
+  56: { name: "BNB Chain", rpcs: ["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.binance.org"] },
+  100: { name: "Gnosis", rpcs: ["https://gnosis-rpc.publicnode.com", "https://rpc.gnosischain.com"] },
+  137: { name: "Polygon", rpcs: ["https://polygon-bor-rpc.publicnode.com", "https://polygon-rpc.com"] },
+  146: { name: "Sonic", rpcs: ["https://sonic-rpc.publicnode.com", "https://rpc.soniclabs.com"] },
+  196: { name: "X Layer", rpcs: ["https://xlayer-rpc.publicnode.com", "https://rpc.xlayer.tech"] },
+  324: { name: "zkSync", rpcs: ["https://zksync-era-rpc.publicnode.com", "https://mainnet.era.zksync.io"] },
+  1088: { name: "Metis", rpcs: ["https://metis-rpc.publicnode.com", "https://andromeda.metis.io/?owner=1088"] },
+  1868: { name: "Soneium", rpcs: ["https://soneium-rpc.publicnode.com", "https://rpc.soneium.org"] },
+  4326: { name: "MegaETH", rpcs: ["https://megaeth-rpc.publicnode.com", "https://mainnet.megaeth.com/rpc"] },
+  5000: { name: "Mantle", rpcs: ["https://mantle-rpc.publicnode.com", "https://rpc.mantle.xyz"] },
+  8453: { name: "Base", rpcs: ["https://base-rpc.publicnode.com", "https://base.drpc.org", "https://mainnet.base.org"] },
+  9745: { name: "Plasma", rpcs: ["https://plasma-rpc.publicnode.com", "https://rpc.plasma.to"] },
+  42161: { name: "Arbitrum", rpcs: ["https://arbitrum-one-rpc.publicnode.com", "https://arb1.arbitrum.io/rpc"] },
+  42220: { name: "Celo", rpcs: ["https://celo-rpc.publicnode.com", "https://forno.celo.org"] },
+  43114: { name: "Avalanche", rpcs: ["https://avalanche-c-chain-rpc.publicnode.com", "https://api.avax.network/ext/bc/C/rpc"] },
+  57073: { name: "Ink", rpcs: ["https://ink-rpc.publicnode.com", "https://rpc-gel.inkonchain.com"] },
+  59144: { name: "Linea", rpcs: ["https://linea-rpc.publicnode.com", "https://rpc.linea.build"] },
+  143: { name: "Monad", rpcs: ["https://rpc.monad.xyz"] },
+  534352: { name: "Scroll", rpcs: ["https://scroll-rpc.publicnode.com", "https://rpc.scroll.io"] }
+};
+
+const AAVE_USD_MARKETS = [
+  { name: "Ethereum V2", chainId: 1, dataProvider: "0x057835Ad21a177dbdd3090bB1CAE03EaCF78Fc6d" },
+  { name: "Ethereum Core", chainId: 1, dataProvider: "0x0a16f2FCC0D44FaE41cc54e079281D84A363bECD" },
+  { name: "Ethereum Prime", chainId: 1, dataProvider: "0xB85B2bFEbeC4F5f401dbf92ac147A3076391fCD5" },
+  { name: "Ethereum Horizon", chainId: 1, dataProvider: "0x53519c32f73fE1797d10210c4950fFeBa3b21504" },
+  { name: "Ethereum EtherFi", chainId: 1, dataProvider: "0x7c8509591f9693D21280d96e149a08A3bf69Cd0c" },
+  { name: "Optimism", chainId: 10, dataProvider: "0x243Aa95cAC2a25651eda86e80bEe66114413c43b" },
+  { name: "BNB Chain", chainId: 56, dataProvider: "0xc90Df74A7c16245c5F5C5870327Ceb38Fe5d5328" },
+  { name: "Gnosis", chainId: 100, dataProvider: "0xF1F5acB596568895393cB5E4D0452D6592A2fA70" },
+  { name: "Polygon V2", chainId: 137, dataProvider: "0x7551b5D2763519d4e37e8B81929D336De671d46d" },
+  { name: "Polygon", chainId: 137, dataProvider: "0x243Aa95cAC2a25651eda86e80bEe66114413c43b" },
+  { name: "Sonic", chainId: 146, dataProvider: "0xc0a344397cfa89dF1e1d3e4fb330834D789cF2CD" },
+  { name: "X Layer", chainId: 196, dataProvider: "0x6C505C31714f14e8af2A03633EB2Cdfb4959138F" },
+  { name: "zkSync", chainId: 324, dataProvider: "0x9057ac7b2D35606F8AD5aE2FCBafcD94E58D9927" },
+  { name: "Metis", chainId: 1088, dataProvider: "0x602BeF1d4c381e5a29f0C562A310416A73D8Be19" },
+  { name: "Soneium", chainId: 1868, dataProvider: "0x4a24b44b252db149B5B9BCec4dc3c2752807d626" },
+  { name: "MegaETH", chainId: 4326, dataProvider: "0x9588b453A4EE24a420830CB3302195cA7aA3b403" },
+  { name: "Mantle", chainId: 5000, dataProvider: "0x487c5c669D9eee6057C44973207101276cf73b68" },
+  { name: "Base", chainId: 8453, dataProvider: "0x0F43731EB8d45A581f4a36DD74F5f358bc90C73A" },
+  { name: "Plasma", chainId: 9745, dataProvider: "0xf2D6E38B407e31E7E7e4a16E6769728b76c7419F" },
+  { name: "Arbitrum", chainId: 42161, dataProvider: "0x243Aa95cAC2a25651eda86e80bEe66114413c43b" },
+  { name: "Celo", chainId: 42220, dataProvider: "0x2e0f8D3B1631296cC7c56538D6Eb6032601E15ED" },
+  { name: "Avalanche", chainId: 43114, dataProvider: "0x243Aa95cAC2a25651eda86e80bEe66114413c43b" },
+  { name: "Avalanche V2", chainId: 43114, dataProvider: "0x65285E9dfab318f57051ab2b139ccCf232945451" },
+  { name: "Ink", chainId: 57073, dataProvider: "0x96086C25d13943C80Ff9a19791a40Df6aFC08328" },
+  { name: "Linea", chainId: 59144, dataProvider: "0x47cd4b507B81cB831669c71c7077f4daF6762FF4" },
+  { name: "Scroll", chainId: 534352, dataProvider: "0xBEa2B648f05887eCbF1d115da8b7E4A317975A51" },
+  { name: "Monad", chainId: 143, dataProvider: "0xB65A68B98274ef7D9a60E0C0747dD1BEc3D32fad" }
+];
+
+const aaveAllocationProviders = new Map();
+async function getAaveAllocationProvider(chainId) {
+  if (aaveAllocationProviders.has(chainId)) return aaveAllocationProviders.get(chainId);
+
+  const chain = AAVE_ALLOCATION_CHAINS[chainId];
+  if (!chain) throw new Error(`Aave allocation chain ${chainId} is not configured`);
+
+  const providerPromise = (async () => {
+    const errors = [];
+    for (const url of chain.rpcs) {
+      const provider = new ethers.JsonRpcProvider(url, Number(chainId), { staticNetwork: true });
+      try {
+        await provider.getBlockNumber();
+        return provider;
+      } catch (e) {
+        errors.push(`${url}: ${e?.shortMessage || e?.message || e}`);
+      }
+    }
+    throw new Error(`No RPC available for Aave ${chain.name}: ${errors.join("; ")}`);
+  })();
+
+  aaveAllocationProviders.set(chainId, providerPromise);
+  try {
+    return await providerPromise;
+  } catch (e) {
+    aaveAllocationProviders.delete(chainId);
+    throw e;
+  }
+}
+
+async function loadAaveUsdMarket(userAddress, market) {
+  const chain = AAVE_ALLOCATION_CHAINS[market.chainId];
+  try {
+    const provider = await getAaveAllocationProvider(market.chainId);
+    const dataProvider = new ethers.Contract(market.dataProvider, DATA_PROVIDER_ABI, provider);
+    const reserves = await dataProvider.getAllReservesTokens();
+    const usdReserves = Array.from(reserves).filter((reserve) =>
+      allocGroupFromSymbol(reserve.symbol ?? reserve[0]) === "USD"
+    );
+    const userResults = await Promise.allSettled(usdReserves.map(async (reserve) => {
+      const symbol = String(reserve.symbol ?? reserve[0]);
+      const tokenAddress = reserve.tokenAddress ?? reserve[1];
+      const userData = await dataProvider.getUserReserveData(tokenAddress, userAddress);
+      const balance = BigInt(userData.currentATokenBalance);
+      if (balance === 0n) return null;
+
+      const config = await dataProvider.getReserveConfigurationData(tokenAddress);
+      const decimals = Number(config.decimals);
+      if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+        throw new Error(`Invalid decimals for ${symbol}: ${config.decimals}`);
+      }
+      const quantity = Number(ethers.formatUnits(balance, decimals));
+      return Number.isFinite(quantity) && quantity > 0 ? { symbol, quantity } : null;
+    }));
+
+    const details = [];
+    let usd = 0;
+    userResults.forEach((result, i) => {
+      const reserve = usdReserves[i];
+      if (result.status === "rejected") {
+        console.warn(`Allocation: Aave ${market.name} ${reserve.symbol ?? reserve[0]} not read`, result.reason?.shortMessage || result.reason);
+        return;
+      }
+      if (!result.value) return;
+      usd += result.value.quantity;
+      details.push(`${market.name} ${result.value.symbol}: ${result.value.quantity.toFixed(2)}`);
+    });
+
+    return { btc: 0, eth: 0, usd, details, failed: false };
+  } catch (e) {
+    console.warn(`Allocation: Aave ${market.name} USD not loaded`, e?.shortMessage || e);
+    return { btc: 0, eth: 0, usd: 0, details: [], failed: true, error: e?.message || String(e), chain: chain?.name || String(market.chainId), name: market.name };
+  }
+}
+
+async function loadAaveUsdAllocationQty(userAddress) {
+  const markets = await Promise.all(
+    AAVE_USD_MARKETS.map((market) => loadAaveUsdMarket(userAddress, market))
+  );
+  return {
+    btc: 0,
+    eth: 0,
+    usd: markets.reduce((total, market) => total + market.usd, 0),
+    details: markets.flatMap((market) => market.details),
+    failed: markets.every((market) => market.failed),
+    partial: markets.some((market) => market.failed),
+    failedMarkets: markets.filter((market) => market.failed).map((market) => market.name)
+  };
+}
+
 // ---- Aave (Arbitrum) supplied balances ----
 async function loadAaveAllocationQty(userAddress) {
   const provider = new ethers.JsonRpcProvider(ALLOC_ARBITRUM_RPC_URL, 42161, { staticNetwork: true });
@@ -1158,7 +1311,6 @@ async function loadAaveAllocationQty(userAddress) {
     if (!Number.isFinite(qty)) return;
     if (a.group === "BTC") out.btc += qty;
     else if (a.group === "ETH") out.eth += qty;
-    else out.usd += qty;
   });
   return out;
 }
@@ -1547,9 +1699,7 @@ const MULTICALL3_IFACE = new ethers.Interface([
 function v4GroupFromSymbol(symbol) {
   const s = String(symbol || "").toUpperCase();
   if (s === "WETH") return "ETH";
-  if (s.includes("BTC")) return "BTC";
-  if (s === "USDC" || s === "USDT" || s === "USDT0") return "USD";
-  return null;
+  return allocGroupFromSymbol(s);
 }
 
 let ethMainnetProvider = null;
@@ -1685,8 +1835,12 @@ async function loadAllocation(userAddress) {
   if (!allocationQty) setAllocationMessage("Loading…");
 
   try {
-    const [aave, aaveV4, morpho] = await Promise.all([
-      loadAaveAllocationQty(userAddress),
+    const [aave, aaveUsd, aaveV4, morpho] = await Promise.all([
+      loadAaveAllocationQty(userAddress).catch((e) => {
+        console.warn("Allocation: Aave V3 Arbitrum BTC/ETH data not loaded", e);
+        return { btc: 0, eth: 0, usd: 0, details: [], failed: true };
+      }),
+      loadAaveUsdAllocationQty(userAddress),
       loadAaveV4AllocationQty(userAddress).catch((e) => {
         console.warn("Allocation: Aave V4 (Ethereum) data not loaded", e);
         return { btc: 0, eth: 0, usd: 0, details: [], failed: true };
@@ -1700,16 +1854,17 @@ async function loadAllocation(userAddress) {
     allocationQty = {
       btc: aave.btc + aaveV4.btc + morpho.btc,
       eth: aave.eth + aaveV4.eth,
-      usd: aave.usd + aaveV4.usd + morpho.usd,
+      usd: aaveUsd.usd + aaveV4.usd + morpho.usd,
       morphoFailed: !!morpho.failed,
       v4Failed: !!aaveV4.failed,
       sources: {
-        "Aave V3 (Arbitrum)": aave,
+        "Aave V3 (Arbitrum BTC/ETH)": aave,
+        "Aave USD (all EVM markets)": aaveUsd,
         "Aave V4 (Ethereum)": aaveV4,
         "Morpho (all chains)": morpho
       }
     };
-    console.info("Allocation sources:", allocationQty.sources, "V4:", aaveV4.details, `Morpho (${morpho.method || "failed"}):`, morpho.details);
+    console.info("Allocation sources:", allocationQty.sources, "Aave USD markets:", aaveUsd.details, "V4:", aaveV4.details, `Morpho (${morpho.method || "failed"}):`, morpho.details);
 
     await renderAllocation();
   } catch (e) {
@@ -1794,6 +1949,9 @@ async function renderAllocation() {
   const fmtQ = (q) => (q > 0 ? (q < 1 ? q.toFixed(6) : q.toFixed(2)) : "0");
   const lines = Object.entries(allocationQty.sources || {}).map(([name, s]) =>
     `${name}: BTC ${fmtQ(s.btc)} · ETH ${fmtQ(s.eth || 0)} · USD ${fmtQ(s.usd)}${s.failed ? " (not loaded)" : ""}`);
+  const aaveUsd = allocationQty.sources?.["Aave USD (all EVM markets)"];
+  if (aaveUsd?.details?.length) lines.push(...aaveUsd.details);
+  if (aaveUsd?.failedMarkets?.length) lines.push(`Aave markets not loaded: ${aaveUsd.failedMarkets.join(", ")}`);
   allocationChartEl.title = lines.join("\n");
 }
 
