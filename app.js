@@ -4095,16 +4095,32 @@ function drawTaDataChart(rows) {
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
 
-  const labelStep = Math.max(1, Math.ceil(points.length / 8));
-  const labelIndexes = new Set();
+  // X-axis: one label per month (the first row of each month, normally YYYY-MM-01)
+  // plus the latest row (current date). Dots are drawn only on these points.
+  const markedIndexes = [];
 
-  for (let i = 0; i < points.length; i += labelStep) {
-    labelIndexes.add(i);
+  for (let i = 0; i < points.length; i++) {
+    const month = points[i].xLabel.slice(0, 7);
+    const day = points[i].xLabel.slice(8, 10);
+    const prevMonth = i > 0 ? points[i - 1].xLabel.slice(0, 7) : null;
+
+    // Month start: a row dated the 1st, or the first row after a month boundary
+    // (covers a missing row on the 1st). A mid-month first row is not a month start.
+    const isMonthStart = month !== prevMonth && (day === "01" || prevMonth !== null);
+    if (isMonthStart) markedIndexes.push(i);
   }
 
-  labelIndexes.add(points.length - 1);
+  const lastIndex = points.length - 1;
+  if (markedIndexes[markedIndexes.length - 1] !== lastIndex) markedIndexes.push(lastIndex);
 
-  for (const i of Array.from(labelIndexes).sort((a, b) => a - b)) {
+  const markedSet = new Set(markedIndexes);
+
+  // Skip month-label text that would overlap the next label (e.g. 1st and 3rd of the
+  // current month); its tick and dot stay. The latest date label is always drawn.
+  const MIN_LABEL_GAP_PX = 34;
+
+  for (let k = 0; k < markedIndexes.length; k++) {
+    const i = markedIndexes[k];
     const xx = xToPx(i);
     const lbl = points[i].xLabel;
 
@@ -4114,6 +4130,9 @@ function drawTaDataChart(rows) {
     ctx.strokeStyle = axis;
     ctx.lineWidth = 1;
     ctx.stroke();
+
+    const next = markedIndexes[k + 1];
+    if (next !== undefined && xToPx(next) - xx < MIN_LABEL_GAP_PX) continue;
 
     ctx.save();
     ctx.translate(xx, plotY + plotH + 10);
@@ -4158,7 +4177,8 @@ function drawTaDataChart(rows) {
       isPositive: Number(p.y) >= 0
     });
 
-    drawCircle(ctx, xx, yy, 4, p.y >= 0 ? green : red);
+    // Tooltip works along the whole line; dots only on month starts + latest date.
+    if (markedSet.has(i)) drawCircle(ctx, xx, yy, 4, p.y >= 0 ? green : red);
   }
 }
 
