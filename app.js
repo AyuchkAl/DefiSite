@@ -3960,8 +3960,11 @@ function drawCircle(ctx, x, y, r, fill) {
   ctx.fill();
 }
 
+let taChartRows = null; // last drawn rows, reused when the window size changes
+
 function drawTaDataChart(rows) {
   if (!taChartCanvas) return;
+  taChartRows = rows;
 
   const ctx = taChartCanvas.getContext("2d");
   if (!ctx) return;
@@ -4238,6 +4241,17 @@ async function loadTaDataGraph() {
 }
 
 if (taChartCanvas) {
+  // Redraw for the new width (window resize, zoom, moving to another monitor)
+  let taChartResizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(taChartResizeTimer);
+    taChartResizeTimer = setTimeout(() => {
+      if (!taChartRows) return;
+      hideTaChartTooltip();
+      drawTaDataChart(taChartRows);
+    }, 150);
+  });
+
   taChartCanvas.addEventListener("mouseleave", () => {
     hideTaChartTooltip();
   });
