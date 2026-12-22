@@ -1553,7 +1553,7 @@ body {
 /* Widths are CSS pixels, i.e. after OS scaling (a 1920px laptop at 150% is 1280px wide).
    > 1830px       one-line top bar, 5 cards in a row (HD monitors at 100%)
    1601 - 1830px  indicators on line 1, menus + wallet on line 2
-   1100 - 1600px  same lines, but compact: everything is drawn smaller (laptops, MacBooks)
+   1100 - 1600px  compact: one-line top bar, everything drawn smaller (laptops, MacBooks)
    <  1100px      widgets wrap freely, top bar scrolls away with the page (tablets, phones) */
 
 /* Original one-line top bar, gauges slightly narrower so it fits next to a browser sidebar */
@@ -1619,14 +1619,11 @@ body {
   .allocation-svg{ max-height: 220px; }
 }
 
-/* Compact laptop mode. --ui-scale is the size of everything: smaller number = smaller windows.
+/* Compact laptop mode: one-line top bar, low cards, chart fills the rest of the window.
+   --ui-scale is the size of everything: smaller number = smaller windows.
    The menus group is sized by hand: zoom would misplace its script-positioned dropdowns. */
 @media (min-width: 1100px) and (max-width: 1600px){
-  :root{ --ui-scale: 0.75; }
-
-  .topbar{ padding: 8px 16px; }
-  .topbar-inner{ gap: 8px 10px; }
-  .topbar-inner::after{ margin-top: -8px; }
+  :root{ --ui-scale: 0.7; }
 
   .hf-stack,
   .prices-left,
@@ -1639,23 +1636,67 @@ body {
     zoom: var(--ui-scale);
   }
 
-  .menus-group{ gap: 8px; }
-  .my-assets-button{ padding: 5px 11px; font-size: 11px; }
+  .topbar{ padding: 6px 12px; }
+  .topbar-inner{ flex-wrap: nowrap !important; justify-content: space-between; gap: 6px; }
+  .topbar-inner::after{ display: none; }
 
-  .page-content{ padding: 12px 16px; gap: 12px; }
-  .assets-card{ height: 160px; }
-  .ta-chart-card{ margin-top: 0; padding: 10px 12px; }
+  /* Narrower panels, but the tiniest texts a bit larger so they stay readable when scaled */
+  .hf-stack{ gap: 5px; }
+  .hf-block{ padding: 5px 11px; min-width: 215px; }
+  .hf-liq-line{ margin-top: 2px; font-size: 11.5px; }
+  .price-pill{ padding: 5px 9px; font-size: 13px; }
+  .price-value{ margin-left: 3px; margin-right: 8px; }
+  .price-label-inline,
+  .price-change-inline{ font-size: 11.5px; }
+  .fg-block{ min-width: 0; padding: 6px 10px; }
+  .fg-gauge{ width: 140px; margin-top: 2px; }
+  .fg-svg{ width: 140px; }
+  .cmc-card{ width: 150px; padding: 7px 11px; }
+  .cmc-card-title{ margin-bottom: 5px; }
+  .cmc-status-row,
+  .cmc-value-row{ margin-bottom: 4px; font-size: 12px; }
+  .hs-panel--compact{ width: 130px; }
+  .wallet-area{ flex-direction: column; align-items: flex-end; gap: 6px; margin-left: 0; }
+  .gas-head,
+  .gas-label{ font-size: 10.5px; }
+
+  .menus-group{ gap: 5px; }
+  .my-assets-button{ padding: 4px 9px; font-size: 10.5px; }
+
+  .page-content{ padding: 8px 12px; gap: 8px; }
+  .main-left{ gap: 10px 12px; }
+  .assets-last-updated{ margin-bottom: 0; padding: 4px 11px; }
+  .assets-card{ height: 112px; padding: 12px 16px; border-radius: 14px; }
+  .assets-title{ margin-bottom: 8px; font-size: 15px; }
+  .assets-value{ font-size: 36px; }
+
+  /* Donut uses the full card height, next to its title */
+  .allocation-card{ position: relative; padding: 4px 10px; }
+  .allocation-card .assets-title{ position: absolute; left: 16px; top: 12px; margin: 0; }
+  .allocation-chart:has(.allocation-svg){ justify-content: flex-end; }
+  .allocation-svg{ width: auto; height: 104px; }
+  .alloc-sub{ font-size: 13px; }
+  .alloc-lbl,
+  .alloc-pct{ font-size: 17px; }
+  .alloc-usd{ font-size: 13px; }
+
+  .ta-chart-card{ margin-top: 0; padding: 7px 10px; border-radius: 14px; }
   .ta-chart-status{ margin-bottom: 6px; }
-  .ta-chart-wrap{ padding: 6px; }
-  #taDataChart{ min-height: 360px; } /* keep in sync with getTaChartHeight() in app.js */
+  .ta-chart-status.is-updated{ padding: 4px 11px; }
+  .ta-chart-wrap{ padding: 4px; }
+  #taDataChart{ min-height: 0; } /* height is set by getTaChartHeight() in app.js */
 }
 
 @media (min-width: 1100px) and (max-width: 1199px){
-  :root{ --ui-scale: 0.68; }
+  :root{ --ui-scale: 0.62; }
+}
+
+@media (min-width: 1200px) and (max-width: 1279px){
+  :root{ --ui-scale: 0.66; }
 }
 
 @media (min-width: 1440px) and (max-width: 1600px){
-  :root{ --ui-scale: 0.85; }
+  :root{ --ui-scale: 0.8; }
 }
 
 @media (max-width: 1099px){

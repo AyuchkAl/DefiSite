@@ -3869,6 +3869,19 @@ const taChartTooltip = document.getElementById("taChartTooltip");
 let taChartHoverPoints = [];
 const TA_CHART_HEIGHT = 520; // increased from 420 for better Y-axis precision
 
+// Same breakpoint as the compact laptop mode in style.css
+function isCompactLayout() {
+  return window.matchMedia("(min-width: 1100px) and (max-width: 1600px)").matches;
+}
+
+// Laptops: the chart fills what is left of the window below the cards (240-600px)
+function getTaChartHeight() {
+  if (!isCompactLayout()) return TA_CHART_HEIGHT;
+  const top = taChartCanvas.getBoundingClientRect().top + window.scrollY;
+  const free = Math.floor(window.innerHeight - top - 30);
+  return Math.max(240, Math.min(free, 600));
+}
+
 function setTaChartStatus(text, kind = "") {
   if (!taChartStatus) return;
   taChartStatus.textContent = text;
@@ -3973,7 +3986,8 @@ function drawTaDataChart(rows) {
 
   const dpr = window.devicePixelRatio || 1;
   const cssWidth = taChartCanvas.clientWidth || 1200;
-  const cssHeight = TA_CHART_HEIGHT;
+  const cssHeight = getTaChartHeight();
+  taChartCanvas.style.height = cssHeight + "px";
 
   taChartCanvas.width = Math.floor(cssWidth * dpr);
   taChartCanvas.height = Math.floor(cssHeight * dpr);
@@ -3993,7 +4007,9 @@ function drawTaDataChart(rows) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
-  const margin = { top: 20, right: 20, bottom: 70, left: 56 };
+  const margin = isCompactLayout()
+    ? { top: 10, right: 12, bottom: 50, left: 42 }
+    : { top: 20, right: 20, bottom: 70, left: 56 };
   const plotX = margin.left;
   const plotY = margin.top;
   const plotW = cssWidth - margin.left - margin.right;
@@ -4048,6 +4064,7 @@ function drawTaDataChart(rows) {
   ctx.textBaseline = "middle";
 
   const yTickCount = Math.round((yMax - yMin) / yStep);
+  const showMinorLabels = plotH / yTickCount >= 13; // low chart: label every second line
 
   for (let k = 0; k <= yTickCount; k++) {
     const v = yMin + k * yStep;
@@ -4082,7 +4099,7 @@ function drawTaDataChart(rows) {
 
     ctx.fillStyle = text;
     ctx.font = isMajor || isZero ? "bold 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
-    ctx.fillText(v.toFixed(0), plotX - 10, yy);
+    if (isMajor || isZero || showMinorLabels) ctx.fillText(v.toFixed(0), plotX - 10, yy);
   }
 
   ctx.font = "12px system-ui, sans-serif";
