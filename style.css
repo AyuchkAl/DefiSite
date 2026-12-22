@@ -1551,12 +1551,20 @@ body {
 
 /* ================== RESPONSIVE LAYOUT ================== */
 /* Widths are CSS pixels, i.e. after OS scaling (a 1920px laptop at 150% is 1280px wide).
-   > 1890px       one-line top bar, 5 cards in a row (HD monitors at 100%)
-   1440 - 1890px  indicators on line 1, menus + wallet on line 2 (MacBooks, scaled HD)
-   1200 - 1439px  same, Hold/Sell moves to line 2; cards 2x2 + tall Allocation (15" laptops)
-   <  1200px      widgets wrap freely, top bar scrolls away with the page (tablets, phones) */
+   > 1830px       one-line top bar, 5 cards in a row (HD monitors at 100%)
+   1601 - 1830px  indicators on line 1, menus + wallet on line 2
+   1100 - 1600px  same lines, but compact: everything is drawn smaller (laptops, MacBooks)
+   <  1100px      widgets wrap freely, top bar scrolls away with the page (tablets, phones) */
 
-@media (max-width: 1890px){
+/* Original one-line top bar, gauges slightly narrower so it fits next to a browser sidebar */
+@media (min-width: 1831px) and (max-width: 1890px){
+  .fg-block{ min-width: 0; }
+  .fg-gauge,
+  .fg-svg{ width: 180px; }
+  .cmc-card{ width: 200px; }
+}
+
+@media (max-width: 1830px){
   .topbar-inner{
     flex-wrap: wrap !important;
     align-items: center;
@@ -1598,7 +1606,7 @@ body {
   .main-left{ grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); }
 }
 
-@media (max-width: 1439px){
+@media (max-width: 1099px){
   .hs-panel{ order: 3; }
 
   .main-left{ grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr); }
@@ -1611,17 +1619,46 @@ body {
   .allocation-svg{ max-height: 220px; }
 }
 
-@media (min-width: 1200px) and (max-width: 1439px){
-  .topbar{ padding: 10px 20px; }
-  .page-content{ padding: 20px; gap: 18px; }
-  .hf-block{ min-width: 200px; }
-  .fg-block{ min-width: 0; padding: 8px 10px; }
-  .fg-gauge,
-  .fg-svg{ width: 180px; }
-  .cmc-card{ width: 180px; }
+/* Compact laptop mode. --ui-scale is the size of everything: smaller number = smaller windows.
+   The menus group is sized by hand: zoom would misplace its script-positioned dropdowns. */
+@media (min-width: 1100px) and (max-width: 1600px){
+  :root{ --ui-scale: 0.75; }
+
+  .topbar{ padding: 8px 16px; }
+  .topbar-inner{ gap: 8px 10px; }
+  .topbar-inner::after{ margin-top: -8px; }
+
+  .hf-stack,
+  .prices-left,
+  .fg-block,
+  .cmc-card,
+  .hs-panel,
+  .wallet-area,
+  .main-left,
+  .ta-chart-status{
+    zoom: var(--ui-scale);
+  }
+
+  .menus-group{ gap: 8px; }
+  .my-assets-button{ padding: 5px 11px; font-size: 11px; }
+
+  .page-content{ padding: 12px 16px; gap: 12px; }
+  .assets-card{ height: 160px; }
+  .ta-chart-card{ margin-top: 0; padding: 10px 12px; }
+  .ta-chart-status{ margin-bottom: 6px; }
+  .ta-chart-wrap{ padding: 6px; }
+  #taDataChart{ min-height: 360px; } /* keep in sync with getTaChartHeight() in app.js */
 }
 
-@media (max-width: 1199px){
+@media (min-width: 1100px) and (max-width: 1199px){
+  :root{ --ui-scale: 0.68; }
+}
+
+@media (min-width: 1440px) and (max-width: 1600px){
+  :root{ --ui-scale: 0.85; }
+}
+
+@media (max-width: 1099px){
   /* position:relative keeps the z-index; without backdrop-filter the fixed menus
      are placed relative to the window, also after scrolling */
   .topbar{ position: relative; backdrop-filter: none; padding: 12px 16px; }
