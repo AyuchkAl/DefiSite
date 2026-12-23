@@ -3975,7 +3975,7 @@ function drawCircle(ctx, x, y, r, fill) {
 }
 
 // ---- BTC price overlay ("BTC graph" button) ----
-const TA_BTC_COLOR = "#f5d547";
+const TA_BTC_COLOR = "#4da3ff";
 const TA_BTC_CACHE_MS = 10 * 60 * 1000;
 const TA_BTC_AXIS_WIDTH = 58; // room for the right-hand price labels
 
