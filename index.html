@@ -5,7 +5,7 @@
   <title>DeFi Dashboard</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/png" href="DeFi.png" />
-  <link rel="stylesheet" href="style.css?v=2026-12-22d" />
+  <link rel="stylesheet" href="style.css?v=2026-12-23a" />
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.10.0/dist/ethers.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -253,6 +253,12 @@
       <div class="ta-chart-card" aria-label="TA graph panel">
         <div id="taChartStatus" class="ta-chart-status"></div>
 
+        <div class="ta-chart-tabs" role="group" aria-label="Graph view">
+          <button id="taChartPerfBtn" class="ta-chart-tab is-active" type="button" aria-pressed="true">Performance graph</button>
+          <button id="taChartBtcBtn" class="ta-chart-tab ta-chart-tab--btc" type="button" aria-pressed="false">BTC graph</button>
+          <span id="taChartBtcMsg" class="ta-chart-tabs-msg" role="status"></span>
+        </div>
+
         <div class="ta-chart-wrap">
           <canvas id="taDataChart" width="1200" height="520"></canvas>
           <div id="taChartTooltip" class="ta-chart-tooltip" hidden></div>
@@ -287,6 +293,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=2026-12-22d"></script>
+  <script src="app.js?v=2026-12-23a"></script>
 </body>
 </html>

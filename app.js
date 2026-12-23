@@ -254,17 +254,18 @@ function parsePercentLoose(rawValue) {
 function hideTaChartTooltip() {
   if (!taChartTooltip) return;
   taChartTooltip.hidden = true;
-  taChartTooltip.classList.remove("positive", "negative");
+  taChartTooltip.classList.remove("positive", "negative", "btc");
 }
 
-function showTaChartTooltip(x, y, valueText, isPositive) {
+// kind: "positive" | "negative" | "btc" (CSS class that sets the color)
+function showTaChartTooltip(x, y, valueText, kind) {
   if (!taChartTooltip) return;
 
   taChartTooltip.textContent = valueText;
   taChartTooltip.style.left = `${x}px`;
   taChartTooltip.style.top = `${y}px`;
-  taChartTooltip.classList.remove("positive", "negative");
-  taChartTooltip.classList.add(isPositive ? "positive" : "negative");
+  taChartTooltip.classList.remove("positive", "negative", "btc");
+  taChartTooltip.classList.add(kind);
   taChartTooltip.hidden = false;
 }
 
@@ -3701,10 +3702,10 @@ function puellSubsidyAt(timeMs) {
   return 50 / Math.pow(2, Math.floor(height / 210000));
 }
 
-async function fetchBtcDailyCloses() {
+async function fetchBtcDailyCloses(days = 366) {
   // 1) Binance: [openTime, open, high, low, close, ...]
   try {
-    const rows = await fetchJsonWithTimeout("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=366");
+    const rows = await fetchJsonWithTimeout(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=${days}`);
     if (Array.isArray(rows) && rows.length >= 300) {
       return { source: "Binance", points: rows.map((r) => ({ t: Number(r[0]), price: Number(r[4]) })) };
     }
@@ -3973,6 +3974,84 @@ function drawCircle(ctx, x, y, r, fill) {
   ctx.fill();
 }
 
+// ---- BTC price overlay ("BTC graph" button) ----
+const TA_BTC_COLOR = "#f5d547";
+const TA_BTC_CACHE_MS = 10 * 60 * 1000;
+const TA_BTC_AXIS_WIDTH = 58; // room for the right-hand price labels
+
+const taChartPerfBtn = document.getElementById("taChartPerfBtn");
+const taChartBtcBtn = document.getElementById("taChartBtcBtn");
+const taChartBtcMsg = document.getElementById("taChartBtcMsg");
+
+let taChartShowBtc = false;
+let taBtcPrices = null; // Map "YYYY-MM-DD" -> daily close, USD (today: current price)
+let taBtcLoadedAt = 0;
+
+async function loadTaBtcPrices() {
+  const { source, points } = await fetchBtcDailyCloses(1000); // 1000 = Binance maximum
+  const prices = new Map();
+  for (const p of points) {
+    if (!Number.isFinite(p.price) || p.price <= 0) continue;
+    // Binance: t is the start of the day. CoinGecko: a 00:00 price closes the day before.
+    const t = source === "CoinGecko" ? p.t - 1 : p.t;
+    prices.set(new Date(t).toISOString().slice(0, 10), p.price);
+  }
+  taBtcPrices = prices;
+  taBtcLoadedAt = Date.now();
+}
+
+// Price scale with `intervals` equal round steps, so every tick sits on a grid line
+function computeBtcScale(prices, intervals) {
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const rough = Math.max((max - min) / intervals, 100);
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+
+  for (const m of [1, 2, 2.5, 5, 10, 20, 25, 50]) {
+    const step = m * pow;
+    let base = Math.floor(min / step) * step;
+    const spare = Math.floor((base + intervals * step - max) / step);
+    if (spare < 0) continue;
+    base = Math.max(0, base - Math.floor(spare / 2) * step); // center the line
+    return { base, step };
+  }
+  return { base: 0, step: max / intervals };
+}
+
+function setTaChartBtcMsg(text, isError = false) {
+  if (!taChartBtcMsg) return;
+  taChartBtcMsg.textContent = text;
+  taChartBtcMsg.classList.toggle("is-error", isError);
+}
+
+function redrawTaDataChart() {
+  hideTaChartTooltip();
+  if (taChartRows) drawTaDataChart(taChartRows);
+}
+
+async function setTaChartBtcMode(showBtc) {
+  taChartShowBtc = showBtc;
+  for (const [btn, on] of [[taChartPerfBtn, !showBtc], [taChartBtcBtn, showBtc]]) {
+    btn?.classList.toggle("is-active", on);
+    btn?.setAttribute("aria-pressed", String(on));
+  }
+  setTaChartBtcMsg("");
+  redrawTaDataChart();
+
+  if (!showBtc || (taBtcPrices && Date.now() - taBtcLoadedAt < TA_BTC_CACHE_MS)) return;
+
+  if (!taBtcPrices) setTaChartBtcMsg("Loading BTC price…");
+  try {
+    await loadTaBtcPrices();
+    if (!taChartShowBtc) return; // switched back while loading
+    setTaChartBtcMsg("");
+    redrawTaDataChart();
+  } catch (e) {
+    console.error("Failed to load BTC price history", e);
+    if (taChartShowBtc) setTaChartBtcMsg("BTC price is not available now. Press BTC graph to retry.", true);
+  }
+}
+
 let taChartRows = null; // last drawn rows, reused when the window size changes
 
 function drawTaDataChart(rows) {
@@ -4012,8 +4091,15 @@ function drawTaDataChart(rows) {
     : { top: 20, right: 20, bottom: 70, left: 56 };
   const plotX = margin.left;
   const plotY = margin.top;
-  const plotW = cssWidth - margin.left - margin.right;
+  const showBtcAxis = taChartShowBtc && !!taBtcPrices &&
+    rows.some((r) => taBtcPrices.has(formatTaDateLabel(r.created_at_minsk)));
+  const fullW = cssWidth - margin.left - margin.right;
   const plotH = cssHeight - margin.top - margin.bottom;
+
+  // The BTC axis takes its room from the empty strip right of the last point, so the dates
+  // keep their positions. Only on narrow screens the points move left a little.
+  const plotW = showBtcAxis ? cssWidth - margin.left - TA_BTC_AXIS_WIDTH : fullW;
+  const dataW = showBtcAxis ? Math.min(fullW, (plotW - 8) / 0.95) : fullW;
 
   if (!rows.length) {
     ctx.fillStyle = text;
@@ -4049,13 +4135,13 @@ function drawTaDataChart(rows) {
   }
 
   function xToPx(i) {
-    if (points.length === 1) return plotX + plotW * 0.02;
-    if (points.length === 2) return plotX + plotW * 0.00 + i * (plotW * 0.03);
-    if (points.length === 3) return plotX + plotW * 0.00 + i * (plotW * 0.04);
-    if (points.length === 4) return plotX + plotW * 0.00 + i * (plotW * 0.06);
+    if (points.length === 1) return plotX + dataW * 0.02;
+    if (points.length === 2) return plotX + dataW * 0.00 + i * (dataW * 0.03);
+    if (points.length === 3) return plotX + dataW * 0.00 + i * (dataW * 0.04);
+    if (points.length === 4) return plotX + dataW * 0.00 + i * (dataW * 0.06);
 
-    const innerLeft = plotX + plotW * 0.05;
-    const innerRight = plotX + plotW * 0.95;
+    const innerLeft = plotX + dataW * 0.05;
+    const innerRight = plotX + dataW * 0.95;
     return innerLeft + (i / (points.length - 1)) * (innerRight - innerLeft);
   }
 
@@ -4162,6 +4248,61 @@ function drawTaDataChart(rows) {
     ctx.restore();
   }
 
+  // BTC price: right-hand Y-axis + line, drawn under the performance line
+  if (showBtcAxis) {
+    const btcPoints = points
+      .map((p, i) => ({ i, xLabel: p.xLabel, price: taBtcPrices.get(p.xLabel) }))
+      .filter((p) => p.price !== undefined);
+
+    if (btcPoints.length) {
+      const top = Math.floor(yMax / (yStep * 2)) * yStep * 2; // highest major grid line
+      const intervals = Math.round((top * 2) / (yStep * 2));
+      const { base, step } = computeBtcScale(btcPoints.map((p) => p.price), intervals);
+      const btcToPx = (price) => yToPx(-top + ((price - base) / step) * yStep * 2);
+      const axisX = plotX + plotW;
+
+      ctx.beginPath();
+      ctx.moveTo(axisX, plotY);
+      ctx.lineTo(axisX, plotY + plotH);
+      ctx.strokeStyle = TA_BTC_COLOR;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = TA_BTC_COLOR;
+      for (let k = 0; k <= intervals; k++) {
+        const price = base + k * step;
+        const yy = Math.round(btcToPx(price)) + 0.5;
+        drawLineSegment(ctx, axisX, yy, axisX + 6, yy, TA_BTC_COLOR, 1);
+        // The lowest label would overlap the last date when that point is close to the axis
+        if (k === 0 && yy > plotY + plotH - 12 && axisX - xToPx(lastIndex) < 32) continue;
+        ctx.fillText(`$${Number((price / 1000).toFixed(2))}k`, axisX + 10, yy);
+      }
+
+      ctx.beginPath();
+      btcPoints.forEach((p, n) => {
+        const xx = xToPx(p.i);
+        const yy = btcToPx(p.price);
+        if (n === 0) ctx.moveTo(xx, yy);
+        else ctx.lineTo(xx, yy);
+
+        taChartHoverPoints.push({
+          x: xx,
+          y: yy,
+          radius: 14,
+          valueText: `${p.xLabel} / BTC $${Math.round(p.price).toLocaleString("en-US")}`,
+          kind: "btc"
+        });
+      });
+      ctx.strokeStyle = TA_BTC_COLOR;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+  }
+
   for (let i = 1; i < points.length; i++) {
     const p1 = points[i - 1];
     const p2 = points[i];
@@ -4194,7 +4335,7 @@ function drawTaDataChart(rows) {
       radius: 14,
       // Tooltip format: YYYY-MM-DD / value (e.g. 2026-09-24 / 5.82)
       valueText: `${p.xLabel} / ${p.y.toFixed(2)}`,
-      isPositive: Number(p.y) >= 0
+      kind: p.y >= 0 ? "positive" : "negative"
     });
 
     // Tooltip works along the whole line; dots only on month starts + latest date.
@@ -4263,11 +4404,12 @@ if (taChartCanvas) {
   window.addEventListener("resize", () => {
     clearTimeout(taChartResizeTimer);
     taChartResizeTimer = setTimeout(() => {
-      if (!taChartRows) return;
-      hideTaChartTooltip();
-      drawTaDataChart(taChartRows);
+      redrawTaDataChart();
     }, 150);
   });
+
+  taChartPerfBtn?.addEventListener("click", () => setTaChartBtcMode(false));
+  taChartBtcBtn?.addEventListener("click", () => setTaChartBtcMode(true));
 
   taChartCanvas.addEventListener("mouseleave", () => {
     hideTaChartTooltip();
@@ -4297,7 +4439,7 @@ if (taChartCanvas) {
       return;
     }
 
-    showTaChartTooltip(hit.x, hit.y, `${hit.valueText}`, hit.isPositive);
+    showTaChartTooltip(hit.x, hit.y, hit.valueText, hit.kind);
   });
 }
 

@@ -1187,6 +1187,46 @@ body {
   font-weight: 600;
 }
 
+/* Graph view buttons: Performance graph / BTC graph */
+.ta-chart-tabs{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ta-chart-tab{
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: #9aa4d8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ta-chart-tab:hover{ color: #ffffff; border-color: rgba(255,255,255,0.28); }
+.ta-chart-tab:focus-visible{ outline: 2px solid #2ebac6; outline-offset: 2px; }
+
+.ta-chart-tab.is-active{
+  color: #ffffff;
+  background: rgba(46,186,198,0.18);
+  border-color: rgba(46,186,198,0.6);
+}
+
+/* Same yellow as the BTC line and its axis (TA_BTC_COLOR in app.js) */
+.ta-chart-tab--btc.is-active{
+  color: #f5d547;
+  background: rgba(245,213,71,0.14);
+  border-color: rgba(245,213,71,0.6);
+}
+
+.ta-chart-tabs-msg{ font-size: 13px; color: #9aa4d8; }
+.ta-chart-tabs-msg.is-error{ color: #ff5c5c; font-weight: 600; }
+
 .ta-chart-wrap{
   position: relative;
   width: 100%;
@@ -1229,6 +1269,11 @@ body {
 .ta-chart-tooltip.negative{
   color: #ea3943 !important;
   border-color: #ea3943 !important;
+}
+
+.ta-chart-tooltip.btc{
+  color: #f5d547 !important;
+  border-color: #f5d547 !important;
 }
 
 /* ================== Add Site Dialog ================== */
@@ -1632,7 +1677,8 @@ body {
   .hs-panel,
   .wallet-area,
   .main-left,
-  .ta-chart-status{
+  .ta-chart-status,
+  .ta-chart-tabs{
     zoom: var(--ui-scale);
   }
 
@@ -1681,7 +1727,8 @@ body {
   .alloc-usd{ font-size: 13px; }
 
   .ta-chart-card{ margin-top: 0; padding: 7px 10px; border-radius: 14px; }
-  .ta-chart-status{ margin-bottom: 6px; }
+  .ta-chart-status,
+  .ta-chart-tabs{ margin-bottom: 6px; }
   .ta-chart-status.is-updated{ padding: 4px 11px; }
   .ta-chart-wrap{ padding: 4px; }
   #taDataChart{ min-height: 0; } /* height is set by getTaChartHeight() in app.js */
