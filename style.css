@@ -1217,11 +1217,11 @@ body {
   border-color: rgba(46,186,198,0.6);
 }
 
-/* Same blue as the BTC line and its axis (TA_BTC_COLOR in app.js) */
+/* Same color as the BTC line and its axis (TA_BTC_COLOR in app.js) */
 .ta-chart-tab--btc.is-active{
-  color: #4da3ff;
-  background: rgba(77,163,255,0.14);
-  border-color: rgba(77,163,255,0.6);
+  color: #b97aff;
+  background: rgba(185,122,255,0.14);
+  border-color: rgba(185,122,255,0.6);
 }
 
 .ta-chart-tabs-msg{ font-size: 13px; color: #9aa4d8; }
@@ -1272,8 +1272,8 @@ body {
 }
 
 .ta-chart-tooltip.btc{
-  color: #4da3ff !important;
-  border-color: #4da3ff !important;
+  color: #b97aff !important;
+  border-color: #b97aff !important;
 }
 
 /* ================== Add Site Dialog ================== */
